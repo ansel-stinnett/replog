@@ -46,6 +46,7 @@ function createApp({ rateLimit = config.isTest ? false : undefined } = {}) {
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/workouts', requireAuth, require('./routes/workouts'));
   app.use('/api/exercises', requireAuth, require('./routes/exercises'));
+  app.use('/api/routines', requireAuth, require('./routes/routines'));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use(errorHandler);
 
