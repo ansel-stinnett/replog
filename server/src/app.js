@@ -94,6 +94,7 @@ function createApp({
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/workouts', requireAuth, require('./routes/workouts'));
   app.use('/api/exercises', requireAuth, require('./routes/exercises'));
+  app.use('/api/routines', requireAuth, require('./routes/routines'));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
   // In production the Express process also serves the built React client, so

@@ -84,6 +84,72 @@ function validateWorkout(body = {}) {
   return { value: { performedOn, note: note || null, exercises } };
 }
 
+// Routine templates (backlog stories #9 and #10). Mirrors validateWorkout's
+// shape and limits, but a routine carries per-exercise targets rather than a
+// list of performed sets.
+function validateRoutine(body = {}) {
+  const errors = {};
+
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) errors.name = 'Give the routine a name.';
+  else if (name.length > 80) errors.name = 'Name must be 80 characters or fewer.';
+
+  const note = typeof body.note === 'string' ? body.note.trim() : '';
+  if (note.length > 1000) errors.note = 'Note must be 1000 characters or fewer.';
+
+  const rawExercises = Array.isArray(body.exercises) ? body.exercises : [];
+  if (rawExercises.length === 0) errors.exercises = 'Add at least one exercise.';
+  if (rawExercises.length > 30) errors.exercises = 'A routine can have at most 30 exercises.';
+
+  const exercises = rawExercises.map((ex, i) => {
+    const exName = typeof ex?.name === 'string' ? ex.name.trim() : '';
+    if (!exName) errors[`exercises[${i}].name`] = 'Exercise name is required.';
+    else if (exName.length > 80) errors[`exercises[${i}].name`] = 'Exercise name must be 80 characters or fewer.';
+
+    const targetSets = toNumber(ex?.targetSets);
+    const targetReps = toNumber(ex?.targetReps);
+    const targetWeight = toNumber(ex?.targetWeight);
+
+    if (!Number.isInteger(targetSets) || targetSets < 1 || targetSets > 50) {
+      errors[`exercises[${i}].targetSets`] = 'Sets must be a whole number from 1 to 50.';
+    }
+    if (!Number.isInteger(targetReps) || targetReps < 0 || targetReps > MAX_REPS) {
+      errors[`exercises[${i}].targetReps`] = 'Reps must be a whole number from 0 to 1000.';
+    }
+    if (!Number.isFinite(targetWeight) || targetWeight < 0 || targetWeight > MAX_WEIGHT) {
+      errors[`exercises[${i}].targetWeight`] = 'Weight must be a number from 0 to 9999.99.';
+    }
+    return {
+      name: exName,
+      targetSets,
+      targetReps,
+      targetWeight: Math.round(targetWeight * 100) / 100,
+    };
+  });
+
+  if (Object.keys(errors).length) return { errors };
+  return { value: { name, note: note || null, exercises } };
+}
+
+// Saving an existing workout as a routine (story #9): the exercises come from
+// the workout, so only the new routine's name and note are supplied.
+function validateRoutineFromWorkout(body = {}) {
+  const errors = {};
+
+  const workoutId = parseId(body.workoutId);
+  if (!workoutId) errors.workoutId = 'Choose a workout to save as a routine.';
+
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) errors.name = 'Give the routine a name.';
+  else if (name.length > 80) errors.name = 'Name must be 80 characters or fewer.';
+
+  const note = typeof body.note === 'string' ? body.note.trim() : '';
+  if (note.length > 1000) errors.note = 'Note must be 1000 characters or fewer.';
+
+  if (Object.keys(errors).length) return { errors };
+  return { value: { workoutId, name, note: note || null } };
+}
+
 // Query parameters for filtering the history list (backlog story #11).
 // Everything is optional; an empty query means "no filter", which keeps the
 // Milestone 1 behaviour of GET /api/workouts unchanged.
@@ -116,6 +182,8 @@ module.exports = {
   validateCredentials,
   validateWorkout,
   validateWorkoutFilter,
+  validateRoutine,
+  validateRoutineFromWorkout,
   parseId,
   isRealDate,
   todayISO,

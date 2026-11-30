@@ -45,4 +45,16 @@ export const api = {
 
   listExercises: () => request('GET', '/exercises'),
   progress: (id) => request('GET', `/exercises/${id}/progress`),
+
+  listRoutines: () => request('GET', '/routines'),
+  getRoutine: (id) => request('GET', `/routines/${id}`),
+  // Prefill data for a new workout built from this routine (story #10).
+  routineDraft: (id) => request('GET', `/routines/${id}/draft`),
+  createRoutine: (body) => request('POST', '/routines', body),
+  // Saving an existing session as a routine (story #9): the exercises come
+  // from the workout, so only a name is needed.
+  createRoutineFromWorkout: (workoutId, name) =>
+    request('POST', '/routines', { workoutId, name }),
+  updateRoutine: (id, body) => request('PUT', `/routines/${id}`, body),
+  deleteRoutine: (id) => request('DELETE', `/routines/${id}`),
 };

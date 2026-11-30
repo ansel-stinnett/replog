@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { todayISO } from '../format.js';
 
@@ -20,15 +20,61 @@ export default function WorkoutEditorPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const [form, setForm] = useState(isEdit ? null : { performedOn: todayISO(), note: '', exercises: [blankExercise()] });
+  const [searchParams] = useSearchParams();
+  // /workouts/new?routine=4 starts the session prefilled from that routine
+  // (story #10). The values are copied, so editing them here never changes
+  // the routine itself.
+  const routineId = isEdit ? null : searchParams.get('routine');
+  const [form, setForm] = useState(
+    isEdit || routineId ? null : { performedOn: todayISO(), note: '', exercises: [blankExercise()] },
+  );
   const [knownExercises, setKnownExercises] = useState([]);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [savingRoutine, setSavingRoutine] = useState(false);
+  const [routineSaved, setRoutineSaved] = useState(null);
 
   useEffect(() => {
     api.listExercises().then((d) => setKnownExercises(d.exercises)).catch(() => {});
-    if (isEdit) api.getWorkout(id).then((d) => setForm(toForm(d.workout))).catch(setError);
-  }, [id, isEdit]);
+    if (isEdit) {
+      api.getWorkout(id).then((d) => setForm(toForm(d.workout))).catch(setError);
+    } else if (routineId) {
+      api
+        .routineDraft(routineId)
+        .then((d) =>
+          setForm({
+            performedOn: todayISO(),
+            note: d.draft.note || '',
+            exercises: d.draft.exercises.map((e) => ({
+              name: e.name,
+              sets: e.sets.map((s) => ({ reps: String(s.reps), weight: String(s.weight) })),
+            })),
+          }),
+        )
+        .catch(() => {
+          // A deleted or foreign routine should not block logging a workout;
+          // fall back to a blank session rather than stranding the user.
+          setForm({ performedOn: todayISO(), note: '', exercises: [blankExercise()] });
+        });
+    }
+  }, [id, isEdit, routineId]);
+
+  // Story #9: turn the session being viewed into a reusable routine.
+  async function onSaveAsRoutine() {
+    const suggested = form.note?.trim() || 'My routine';
+    const name = window.prompt('Name this routine:', suggested);
+    if (name === null) return; // cancelled
+    setSavingRoutine(true);
+    setError(null);
+    try {
+      const { routine } = await api.createRoutineFromWorkout(id, name);
+      setRoutineSaved(routine.name);
+    } catch (err) {
+      setError(err.fields?.name ? { ...err, message: err.fields.name } : err);
+    } finally {
+      setSavingRoutine(false);
+    }
+  }
 
   if (error?.status === 404) {
     return (
@@ -88,6 +134,11 @@ export default function WorkoutEditorPage() {
         <h1>{isEdit ? 'Edit workout' : 'Log a workout'}</h1>
       </div>
       {error && <p className="alert" role="alert">{error.message}</p>}
+      {routineSaved && (
+        <p className="notice" role="status">
+          Saved as the routine “{routineSaved}”. <Link to="/routines">View routines</Link>
+        </p>
+      )}
 
       <div className="editor-meta">
         <label className="field">
@@ -172,6 +223,11 @@ export default function WorkoutEditorPage() {
 
       <div className="editor-actions">
         {isEdit && <button type="button" className="btn danger" onClick={onDelete}>Delete workout</button>}
+        {isEdit && (
+          <button type="button" className="btn ghost" onClick={onSaveAsRoutine} disabled={savingRoutine}>
+            {savingRoutine ? 'Saving…' : 'Save as routine'}
+          </button>
+        )}
         <Link to="/" className="btn ghost">Cancel</Link>
         <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save workout'}</button>
       </div>

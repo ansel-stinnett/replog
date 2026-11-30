@@ -5,6 +5,8 @@ import AuthPage from './pages/AuthPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import WorkoutEditorPage from './pages/WorkoutEditorPage.jsx';
 import ProgressPage from './pages/ProgressPage.jsx';
+import RoutinesPage from './pages/RoutinesPage.jsx';
+import RoutineEditorPage from './pages/RoutineEditorPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 
 // Protected pages redirect to login when signed out (backlog story #2),
@@ -26,6 +28,9 @@ export default function App() {
         <Route index element={<HistoryPage />} />
         <Route path="workouts/new" element={<WorkoutEditorPage />} />
         <Route path="workouts/:id" element={<WorkoutEditorPage />} />
+        <Route path="routines" element={<RoutinesPage />} />
+        <Route path="routines/new" element={<RoutineEditorPage />} />
+        <Route path="routines/:id" element={<RoutineEditorPage />} />
         <Route path="progress" element={<ProgressPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>

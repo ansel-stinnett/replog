@@ -242,6 +242,34 @@ input[aria-invalid='true'] { border-color: var(--danger); }
   .filters { grid-template-columns: 2fr 1fr 1fr auto; }
 }
 
+/* Routines (stories #9, #10). Stacked on a phone so the Start button keeps a
+   full-width touch target; a row once there is width for it. */
+.routines { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.75rem; }
+.routine {
+  display: grid; gap: 0.75rem;
+  background: var(--paper); border: 1px solid var(--rubber);
+  border-radius: var(--radius); padding: 0.875rem 1rem;
+}
+.routine-name { margin: 0 0 0.125rem; font-weight: 650; }
+.routine-summary { margin: 0; color: var(--steel); font-size: 0.9rem; }
+.routine-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.routine-actions .btn { flex: 1 1 auto; justify-content: center; }
+
+/* Target sets/reps/weight on the routine editor. */
+.targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.625rem; }
+
+/* Confirmation after saving a session as a routine. */
+.notice {
+  margin: 0 0 1rem; padding: 0.625rem 0.875rem;
+  background: #eef6f0; border: 1px solid var(--ok);
+  border-radius: var(--radius-sm); color: var(--iron);
+}
+
+@media (min-width: 640px) {
+  .routine { grid-template-columns: 1fr auto; align-items: center; }
+  .routine-actions .btn { flex: 0 0 auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
