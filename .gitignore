@@ -7,3 +7,6 @@ coverage/
 
 # Local Playwright install used only for capturing viewport evidence
 /node_modules/
+
+# Client build copied into the server image at docker build time
+server/public/

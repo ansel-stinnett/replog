@@ -1,0 +1,40 @@
+# Render Blueprint — defines the deployed service as code rather than as
+# settings clicked into a dashboard, so the deployment is reproducible and
+# reviewable in the repository.
+#
+# To deploy: Render dashboard -> New -> Blueprint -> pick this repository.
+# Render reads this file and creates the service. Two values are marked
+# sync:false, which means Render prompts for them instead of storing them
+# here: the Neon connection string and the session secret. No credential is
+# ever committed.
+services:
+  - type: web
+    name: replog
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Render restarts the instance if this stops returning 200.
+    healthCheckPath: /api/health
+    autoDeploy: true
+    branch: main
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      # Neon connection string, including ?sslmode=require.
+      # Entered in the Render dashboard; never committed.
+      - key: DATABASE_URL
+        sync: false
+      # Signs the session cookie. generateValue makes Render create a random
+      # value on first deploy, so no human ever picks or pastes this one.
+      - key: SESSION_SECRET
+        generateValue: true
+      # Applies pending migrations at startup before traffic is accepted.
+      - key: MIGRATE_ON_BOOT
+        value: true
+      # Neon's free tier caps concurrent connections.
+      - key: DB_POOL_MAX
+        value: 5
