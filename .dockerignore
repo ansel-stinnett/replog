@@ -1,0 +1,17 @@
+# Keep the build context small and make sure nothing secret or machine-local
+# ends up in an image layer.
+.git
+.github
+node_modules
+**/node_modules
+**/dist
+**/coverage
+.env
+.env.*
+!.env.example
+docs
+scripts
+*.md
+!README.md
+**/.DS_Store
+**/*.log
