@@ -5,9 +5,16 @@ organize them into routines, and review their training history and progress over
 
 **Course:** CS 415/515 — Software Design and Development
 **Team:** Ansel Stinnett, Nhan Trinh
-**Status:** Milestone 2 — working application: accounts, workout logging, history with
-search and date filtering, per-exercise progress with personal records, and rate-limited
-authentication. 92 automated tests.
+**Status:** Milestone 3 (v1.0) — complete, deployed application.
+
+**Live:** <!-- REPLACE with your Render URL, e.g. https://replog.onrender.com -->
+
+> The deployment runs on a free tier that sleeps when idle. The first request
+> after a quiet period takes 30–60 seconds to wake it; it is not broken.
+
+Milestone 3 documents — final report, deployment guide, risk register, maintenance
+plan, AI record, retrospective — are in
+[`docs/milestone-3/`](docs/milestone-3/README.md).
 Milestone 2 documents — threat model, OWASP review, QA plan, evidence — are in
 [`docs/milestone-2/`](docs/milestone-2/README.md). Milestone 1 design documents are in
 [`docs/milestone-1/`](docs/milestone-1/README.md). Release history is in
@@ -90,9 +97,9 @@ Main entities: `users`, `workouts`, `exercises`, `workout_exercises`, `sets`.
 ### Prerequisites
 
 - Node.js 20 or later
-- npm 10.x or later
-- Docker and Docker Compose (for the database)
+- npm 10 or later
 - Git
+- PostgreSQL 16 — either via Docker Compose (below) or installed locally
 
 ### Setup
 
@@ -100,26 +107,52 @@ Main entities: `users`, `workouts`, `exercises`, `workout_exercises`, `sets`.
 git clone https://github.com/ansel-stinnett/replog.git
 cd replog
 
-# copy the example environment file and fill in values
+# copy the example environment file; the defaults match the Docker database
 cp .env.example .env
+```
 
-# start the database
+**Start a database.** Either route works; pick one.
+
+*Option A — Docker Compose (recommended):*
+
+```bash
 docker compose up -d db
+```
 
+This creates both `replog` and `replog_test` with the user and password the
+`.env.example` defaults expect.
+
+*Option B — a PostgreSQL already installed on your machine.* Docker is not
+available in every environment, including some WSL setups, so this path is
+supported and tested. Create the role and both databases once:
+
+```bash
+sudo -u postgres psql -c "CREATE ROLE replog LOGIN PASSWORD 'replog';"
+sudo -u postgres createdb -O replog replog
+sudo -u postgres createdb -O replog replog_test
+```
+
+**Then, either way:**
+
+```bash
 # install dependencies
-npm install --prefix server
-npm install --prefix client
+npm ci --prefix server
+npm ci --prefix client
 
 # create tables and load sample data
 npm run migrate --prefix server
 npm run seed --prefix server
-
-# run the API (port 3001) and the client (port 5173)
-npm run dev --prefix server
-npm run dev --prefix client
 ```
 
-The application will be available at `http://localhost:5173`.
+**Run it** — two terminals, both left running:
+
+```bash
+npm run dev --prefix server    # terminal 1: API on :3001
+npm run dev --prefix client    # terminal 2: client on :5173
+```
+
+The application will be available at `http://localhost:5173`. The client
+proxies `/api` to the server, so there is only ever one origin to open.
 
 ### Environment variables
 
@@ -149,13 +182,21 @@ npm test --prefix server              # unit and integration tests
 npm run test:coverage --prefix server # coverage report
 ```
 
-Tests run against `replog_test`, which `docker compose` creates alongside the
-main database. The suite rebuilds that database from the migrations on every
-run, so it never touches your dev data.
+```bash
+npm run lint --prefix server          # ESLint; also runs in CI
+npm run lint --prefix client
+```
 
-> If you created the Docker volume before `docker/initdb/` existed, the test
-> database won't exist yet. Run `docker compose down -v && docker compose up -d db`
-> once to recreate it.
+Tests run against `replog_test`, a separate database. The suite rebuilds it
+from the migrations on every run, so it never touches your dev data.
+
+> **`password authentication failed for user "replog"`** means the database
+> exists but the role does not, or its password differs from `.env`. Create
+> it with the commands in Option B above.
+>
+> **Using Docker and the test database is missing?** If the volume was
+> created before `docker/initdb/` existed, run
+> `docker compose down -v && docker compose up -d db` once to recreate it.
 
 ### API
 
@@ -210,8 +251,32 @@ All routes are under `/api`; everything except register, login, and health requi
 13. **Coverage.** `npm run test:coverage --prefix server` prints the table and
     fails if coverage drops below the thresholds in `server/package.json`.
 
-If a public deployment exists, its URL is listed at the top of this README in
-addition to these local instructions.
+### Milestone 3 features
+
+14. **Routines — save one.** Open any workout from History and choose
+    **Save as routine**. Name it. The targets are taken from the heaviest set
+    of each exercise in that session, which is the working weight rather than
+    the warm-up.
+15. **Routines — use one.** Go to **Routines** and press **Start** on it. A new
+    workout opens prefilled with those exercises and sets. Change a weight and
+    save; the session is recorded with your edit.
+16. **Routines are independent of history.** Edit or delete that routine, then
+    reopen the workout you logged from it. The workout is unchanged — a plan and
+    a record are separate things.
+17. **Deployment.** Open the live URL at the top of this README and sign in with
+    the same demo account. Allow 30–60 seconds for the first request if the
+    instance has been idle.
+18. **Code quality.** `npm run lint --prefix server` and
+    `npm run lint --prefix client` both pass clean. They also run in CI, as a
+    separate job ahead of the test suites.
+19. **CI/CD.** The Actions tab shows lint, server tests with coverage, client
+    build, and a Docker job that builds the deployment image and smoke-tests it:
+    the container must migrate, boot, answer its health check, serve the client,
+    and survive a deep link.
+
+Both the public URL and these local instructions should work. The deployment
+does not replace reproducibility; `docs/milestone-3/deployment.md` covers
+redeploying from scratch.
 
 ---
 
@@ -235,7 +300,7 @@ addition to these local instructions.
 | 0 | Proposal, repository, backlog, architecture | `milestone-0` (done) |
 | 1 | Working end-to-end MVP with auth and logging | `milestone-1` (done) |
 | 2 | Expanded features, tests, coverage, security controls | `milestone-2` (done) |
-| 3 | Containerized, CI/CD, deployed at a public URL, `v1.0` | `milestone-3` |
+| 3 | Containerized, CI/CD, deployed at a public URL, `v1.0` | `milestone-3` (done) |
 
 Every milestone tag points at a runnable version of the application.
 
