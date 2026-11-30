@@ -30,7 +30,10 @@ async function migrate({ log = console.log } = {}) {
         log(`applied ${file}`);
       } catch (err) {
         await client.query('ROLLBACK');
-        throw new Error(`Migration ${file} failed: ${err.message}`);
+        // Keep the original error as the cause. Migrations now run on deploy,
+        // so when one fails the underlying Postgres error (and its stack) is
+        // the only thing that makes the failure diagnosable from a log.
+        throw new Error(`Migration ${file} failed: ${err.message}`, { cause: err });
       }
     }
     log('migrations up to date');
