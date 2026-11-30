@@ -7,7 +7,7 @@ organize them into routines, and review their training history and progress over
 **Team:** Ansel Stinnett, Nhan Trinh
 **Status:** Milestone 3 (v1.0) — complete, deployed application.
 
-**Live:** <!-- REPLACE with your Render URL, e.g. https://replog.onrender.com -->
+**Live:** <https://replog-685f.onrender.com>
 
 > The deployment runs on a free tier that sleeps when idle. The first request
 > after a quiet period takes 30–60 seconds to wake it; it is not broken.
