@@ -4,9 +4,37 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*', 'milestone-*']
+
+# A new push to the same branch supersedes an in-flight run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # Fast feedback: lint fails in seconds, before anyone waits on the tests.
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [server, client]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+
   server:
+    name: Server tests and coverage
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -32,9 +60,20 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      # Fails the build if coverage drops below the thresholds in package.json.
       - run: npm run test:coverage
+      # Keeps the coverage report as a downloadable build artifact, so the
+      # number in the report can be checked against the run that produced it.
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: server/coverage/
+          retention-days: 30
 
   client:
+    name: Client build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,3 +87,57 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  # Builds the deployment image on every pull request. Without this, a broken
+  # Dockerfile is only discovered when a deploy fails, which is the worst
+  # moment to find out.
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: replog:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Starts the image against a throwaway database and checks that it
+      # migrates, boots, and answers its health check -- the same sequence
+      # Render runs on deploy.
+      - name: Smoke test the image
+        run: |
+          docker network create replog-ci
+          docker run -d --name db --network replog-ci \
+            -e POSTGRES_USER=replog -e POSTGRES_PASSWORD=replog -e POSTGRES_DB=replog \
+            postgres:16-alpine
+          for i in $(seq 1 30); do
+            docker exec db pg_isready -U replog && break
+            sleep 2
+          done
+          docker run -d --name app --network replog-ci -p 3001:3001 \
+            -e DATABASE_URL=postgres://replog:replog@db:5432/replog \
+            -e SESSION_SECRET=ci-smoke-test \
+            -e MIGRATE_ON_BOOT=true \
+            replog:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/api/health; then
+              echo "health check passed"
+              break
+            fi
+            sleep 2
+          done
+          echo
+          echo "--- the deployed app must serve the client, not just the API ---"
+          curl -fsS http://localhost:3001/ | grep -q 'id="root"' \
+            && echo "client shell served"
+          echo "--- a deep link must not 404 ---"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/progress)" = "200" \
+            && echo "SPA fallback works"
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs app || true

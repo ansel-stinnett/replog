@@ -37,6 +37,10 @@ export default function HistoryPage() {
         });
     }, 250);
     return () => clearTimeout(timer);
+    // Depending on the three fields rather than the `filter` object is
+    // deliberate: the object is rebuilt on every keystroke, so depending on
+    // it would re-run this effect even when no value actually changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter.search, filter.from, filter.to]);
 
   const update = (key) => (e) => setFilter((f) => ({ ...f, [key]: e.target.value }));

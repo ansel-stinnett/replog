@@ -1,0 +1,42 @@
+# Automated dependency updates.
+#
+# The Milestone 2 OWASP review listed "no automated dependency scanning" as a
+# known gap under A06 (Vulnerable and Outdated Components): `npm audit` was
+# run by hand, which means it was run when someone remembered. This closes it.
+#
+# Updates are grouped and weekly rather than one pull request per package, so
+# the team gets a reviewable change instead of notification fatigue.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      server-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      client-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Keeps the Actions in the CI and deploy workflows current; a stale action
+  # is a supply-chain risk of its own.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(ci)"
